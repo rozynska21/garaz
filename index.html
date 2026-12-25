@@ -187,7 +187,7 @@
 
     <div id="tab-repairs" class="tab-pane hidden">
       <div class="card">
-        <h2>Nowe zlecenie / wpis naprawy</h2>
+        <h2 id="repairFormTitle">Nowe zlecenie / wpis naprawy</h2>
         <form onsubmit="addRepair(event)">
           <div class="form-grid">
             <div class="field"><label>Usterka / cel wizyty *</label><input id="repTitle" required placeholder="np. Wymiana oleju" /></div>
@@ -205,7 +205,8 @@
             <div class="field full"><label>Co było naprawione / uwagi</label><textarea id="repNotes" rows="2"></textarea></div>
           </div>
           <div class="row-actions">
-            <button type="submit" class="btn-primary">Zapisz naprawę</button>
+            <button type="submit" id="repSubmitBtn" class="btn-primary">Zapisz naprawę</button>
+            <button type="button" id="repCancelBtn" class="hidden" onclick="cancelEditRepair()">Anuluj edycję</button>
             <button type="button" class="btn-ok" onclick="createAndSendToMechanic()">Zapisz i pokaż link dla mechanika</button>
           </div>
         </form>
@@ -218,17 +219,20 @@
 
     <div id="tab-fuel" class="tab-pane hidden">
       <div class="card">
-        <h2>Dodaj tankowanie</h2>
+        <h2 id="fuelFormTitle">Dodaj tankowanie</h2>
         <form onsubmit="addFuel(event)">
           <div class="form-grid">
             <div class="field"><label>Data *</label><input id="fuelDate" type="date" required /></div>
-            <div class="field"><label>Przebieg (km) *</label><input id="fuelOdo" type="number" required /></div>
-            <div class="field"><label>Litry *</label><input id="fuelLiters" type="number" step="0.01" required /></div>
+            <div class="field"><label>Przebieg (km)</label><input type="number" id="fuelOdometer" placeholder="Przebieg km (opcjonalnie — puste = nie zapisano)" /></div>
+            <div class="field"><label>Litry</label><input type="number" step="0.01" id="fuelLiters" placeholder="Litry (opcjonalnie — puste = nie zapisano)" /></div>
             <div class="field"><label>Kwota razem (zł) *</label><input id="fuelCost" type="number" step="0.01" required /></div>
             <div class="field"><label>Paliwo</label><select id="fuelType"><option value="PB95">PB95</option><option value="PB98">PB98</option><option value="LPG">LPG</option><option value="ON">ON</option></select></div>
             <div class="field"><label>Do pełna?</label><select id="fuelFull"><option value="1">Tak</option><option value="0">Nie</option></select></div>
           </div>
-          <button type="submit" class="btn-primary">Dodaj tankowanie</button>
+          <div class="row-actions">
+            <button type="submit" id="fuelSubmitBtn" class="btn-primary">Dodaj tankowanie</button>
+            <button type="button" id="fuelCancelBtn" class="hidden" onclick="cancelEditFuel()">Anuluj edycję</button>
+          </div>
         </form>
       </div>
       <div class="card">
@@ -239,15 +243,27 @@
 
     <div id="tab-purchase" class="tab-pane hidden">
       <div class="card">
-        <h2>Dodaj wydatek (zakup / urzędowe / inne)</h2>
+        <h2 id="expFormTitle">Dodaj wydatek (zakup / urzędowe / inne)</h2>
         <form onsubmit="addExpense(event)">
           <div class="form-grid">
-            <div class="field"><label>Kategoria</label><select id="expCat"><option value="Zakup">Zakup samochodu</option><option value="Urzędowe">Urzędowe</option><option value="Inne">Inne</option></select></div>
+            <div class="field">
+              <label>Kategoria</label>
+              <select id="expCat">
+                <option value="Zakup">Zakup samochodu</option>
+                <option value="Urzędowe">Urzędowe</option>
+                <option value="Mody">Mody</option>
+                <option value="Akcesoria">Akcesoria</option>
+                <option value="Inne">Inne</option>
+              </select>
+            </div>
             <div class="field"><label>Opis *</label><input id="expTitle" required /></div>
             <div class="field"><label>Data *</label><input id="expDate" type="date" required /></div>
             <div class="field"><label>Kwota (zł) *</label><input id="expCost" type="number" step="0.01" required /></div>
           </div>
-          <button type="submit" class="btn-primary">Dodaj wydatek</button>
+          <div class="row-actions">
+            <button type="submit" id="expSubmitBtn" class="btn-primary">Dodaj wydatek</button>
+            <button type="button" id="expCancelBtn" class="hidden" onclick="cancelEditExpense()">Anuluj edycję</button>
+          </div>
         </form>
       </div>
       <div class="card">
@@ -258,21 +274,31 @@
 
     <div id="tab-insurance" class="tab-pane hidden">
       <div class="card">
-        <h2>Dodaj przegląd techniczny lub ubezpieczenie</h2>
+        <h2 id="docFormTitle">Dodaj przegląd techniczny lub ubezpieczenie</h2>
         <form onsubmit="addDoc(event)">
           <div class="form-grid">
             <div class="field"><label>Typ</label><select id="docType"><option value="Przegląd techniczny">Przegląd techniczny (SKP)</option><option value="Ubezpieczenie OC">Ubezpieczenie OC</option><option value="Ubezpieczenie AC/NNW">AC / NNW / Assistance</option></select></div>
             <div class="field"><label>Firma / SKP</label><input id="docProvider" /></div>
             <div class="field"><label>Data od</label><input id="docFrom" type="date" /></div>
             <div class="field"><label>Ważne do *</label><input id="docUntil" type="date" required /></div>
+            <div class="field"><label>Przebieg (km)</label><input type="number" id="docMileage" placeholder="Przebieg przy przeglądzie (km)" /></div>
             <div class="field"><label>Koszt (zł) *</label><input id="docCost" type="number" step="0.01" required /></div>
+            <div class="field full">
+              <label style="display:flex;align-items:center;gap:8px;margin-top:4px;cursor:pointer;color:var(--text);font-weight:500;">
+                <input type="checkbox" id="docFluids" />
+                Wymiana płynów eksploatacyjnych (olej, płyn chłodniczy, hamulcowy itp.)
+              </label>
+            </div>
           </div>
-          <button type="submit" class="btn-primary">Zapisz termin</button>
+          <div class="row-actions">
+            <button type="submit" id="docSubmitBtn" class="btn-primary">Zapisz termin</button>
+            <button type="button" id="docCancelBtn" class="hidden" onclick="cancelEditDoc()">Anuluj edycję</button>
+          </div>
         </form>
       </div>
       <div class="card">
         <h2>Historia przeglądów i polis</h2>
-        <div class="table-wrap"><table><thead><tr><th>Typ</th><th>Firma / SKP</th><th>Ważne do</th><th>Status</th><th>Koszt</th><th></th></tr></thead><tbody id="docTable"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Typ</th><th>Firma / SKP</th><th>Przebieg</th><th>Ważne do</th><th>Status</th><th>Koszt</th><th></th></tr></thead><tbody id="docTable"></tbody></table></div>
       </div>
     </div>
   </div>
@@ -327,6 +353,11 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 let cars = [];
 let activeCarId = localStorage.getItem("active_car_id") || null;
+
+let editingRepairId = null;
+let editingFuelId = null;
+let editingExpenseId = null;
+let editingDocId = null;
 
 function setSyncStatus(state, text) {
   const dot = document.getElementById("syncDot");
@@ -425,7 +456,15 @@ function setTab(tab) {
   document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
   document.getElementById("tab-" + tab).classList.remove("hidden");
 }
-function switchCar(id) { activeCarId = id; localStorage.setItem("active_car_id", id); renderAll(); }
+function switchCar(id) {
+  activeCarId = id;
+  localStorage.setItem("active_car_id", id);
+  cancelEditRepair();
+  cancelEditFuel();
+  cancelEditExpense();
+  cancelEditDoc();
+  renderAll();
+}
 function recalcRepairTotal() {
   const h = parseFloat(document.getElementById("repHours").value) || 0;
   const r = parseFloat(document.getElementById("repRate").value) || 0;
@@ -433,12 +472,20 @@ function recalcRepairTotal() {
   if (h > 0 || r > 0 || p > 0) document.getElementById("repTotal").value = (h * r + p).toFixed(2);
 }
 
+function getFuelOdo(f) {
+  return f.odo !== undefined ? f.odo : (f.odometer !== undefined ? f.odometer : null);
+}
+
 function computeAvgConsumption(car) {
-  const sorted = [...car.fuel].sort((a, b) => a.odo - b.odo);
+  const valid = car.fuel
+    .map(f => ({ ...f, _odo: getFuelOdo(f) }))
+    .filter(f => f._odo !== null && f._odo !== undefined && f._odo !== "" && f.liters !== null && f.liters !== undefined && f.liters !== "");
+  const sorted = [...valid].sort((a, b) => Number(a._odo) - Number(b._odo));
   let dist = 0, liters = 0;
   for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i].full && sorted[i - 1].full && sorted[i].odo > sorted[i - 1].odo) {
-      dist += (sorted[i].odo - sorted[i - 1].odo); liters += Number(sorted[i].liters) || 0;
+    if (sorted[i].full && sorted[i - 1].full && Number(sorted[i]._odo) > Number(sorted[i - 1]._odo)) {
+      dist += (Number(sorted[i]._odo) - Number(sorted[i - 1]._odo));
+      liters += Number(sorted[i].liters) || 0;
     }
   }
   return dist > 0 ? (liters / dist) * 100 : null;
@@ -460,11 +507,11 @@ function renderAll() {
   const car = getCar();
 
   const sumExp = (cat) => car.expenses.filter(e => e.cat === cat).reduce((s, e) => s + (Number(e.cost) || 0), 0);
-  const purchaseSum = sumExp("Zakup"), adminSum = sumExp("Urzędowe"), otherSum = sumExp("Inne");
+  const purchaseSum = sumExp("Zakup"), adminSum = sumExp("Urzędowe"), modsSum = sumExp("Mody"), accSum = sumExp("Akcesoria"), otherSum = sumExp("Inne");
   const docsSum = car.docs.reduce((s, d) => s + (Number(d.cost) || 0), 0);
   const fuelSum = car.fuel.reduce((s, f) => s + (Number(f.cost) || 0), 0);
   const repairsSum = car.repairs.reduce((s, r) => s + (Number(r.total) || 0), 0);
-  const totalAll = purchaseSum + adminSum + otherSum + docsSum + fuelSum + repairsSum;
+  const totalAll = purchaseSum + adminSum + modsSum + accSum + otherSum + docsSum + fuelSum + repairsSum;
   const avgCons = computeAvgConsumption(car);
 
   document.getElementById("kpiGrid").innerHTML = `
@@ -472,7 +519,7 @@ function renderAll() {
     <div class="kpi"><div class="lbl">Naprawy / warsztat</div><div class="val">${fmtMoney(repairsSum)}</div><div class="sub">${car.repairs.length} wpisów</div></div>
     <div class="kpi"><div class="lbl">Paliwo</div><div class="val">${fmtMoney(fuelSum)}</div><div class="sub">${avgCons ? avgCons.toFixed(1) + " L/100 km" : "Brak pełnych par"}</div></div>
     <div class="kpi"><div class="lbl">Przeglądy i OC/AC</div><div class="val">${fmtMoney(docsSum)}</div><div class="sub">${car.docs.length} wpisów</div></div>
-    <div class="kpi"><div class="lbl">Zakup + urzędowe</div><div class="val">${fmtMoney(purchaseSum + adminSum)}</div><div class="sub">Inne: ${fmtMoney(otherSum)}</div></div>
+    <div class="kpi"><div class="lbl">Zakup + urzędowe</div><div class="val">${fmtMoney(purchaseSum + adminSum)}</div><div class="sub">Mody/Akc./Inne: ${fmtMoney(modsSum + accSum + otherSum)}</div></div>
   `;
 
   const alerts = [];
@@ -490,6 +537,8 @@ function renderAll() {
   const rows = [
     ["Zakup samochodu", car.expenses.filter(e => e.cat === "Zakup").length, purchaseSum],
     ["Wydatki urzędowe", car.expenses.filter(e => e.cat === "Urzędowe").length, adminSum],
+    ["Mody", car.expenses.filter(e => e.cat === "Mody").length, modsSum],
+    ["Akcesoria", car.expenses.filter(e => e.cat === "Akcesoria").length, accSum],
     ["Naprawy i warsztat", car.repairs.length, repairsSum],
     ["Paliwo", car.fuel.length, fuelSum],
     ["Przeglądy i ubezpieczenia", car.docs.length, docsSum],
@@ -509,6 +558,7 @@ function renderAll() {
           <div style="font-size:12px;color:var(--muted);">${r.shop || "Warsztat niepodany"}${r.odo ? ` · ${r.odo} km` : ""}</div></div>
         <div style="text-align:right;"><div style="font-size:17px;font-weight:700;">${fmtMoney(r.total)}</div>
           <div class="row-actions" style="justify-content:flex-end;margin-top:4px;">
+            <button class="btn-sm" onclick="startEditRepair('${r.id}')">Edytuj</button>
             <button class="btn-ok btn-sm" onclick="openShareModal('${r.id}')">Link dla mechanika</button>
             <button class="btn-danger btn-sm" onclick="deleteItem('repairs','${r.id}')">Usuń</button>
           </div></div>
@@ -526,36 +576,71 @@ function renderAll() {
     </div>`;
   }).join("") : `<p style="color:var(--muted);font-size:13px;">Brak zapisanych napraw.</p>`;
 
-  const sortedFuel = [...car.fuel].sort((a, b) => a.odo - b.odo);
+  const sortedFuel = [...car.fuel].sort((a, b) => {
+    const oa = getFuelOdo(a), ob = getFuelOdo(b);
+    if (oa !== null && ob !== null && oa !== "" && ob !== "") return Number(oa) - Number(ob);
+    return (a.date || "").localeCompare(b.date || "");
+  });
   document.getElementById("fuelTable").innerHTML = sortedFuel.length ? sortedFuel.map((f, i) => {
+    const odoVal = getFuelOdo(f);
+    const hasOdo = odoVal !== null && odoVal !== undefined && odoVal !== "";
+    const hasLiters = f.liters !== null && f.liters !== undefined && f.liters !== "";
+    const odoText = hasOdo ? `${odoVal} km` : "nie zapisano";
+    const litersText = hasLiters ? `${Number(f.liters).toFixed(2)} L` : "nie zapisano";
+    const pricePerL = hasLiters && Number(f.liters) > 0 ? (f.cost / Number(f.liters)).toFixed(2) + " zł" : "—";
+
     let cons = "—";
-    if (i > 0 && f.full && sortedFuel[i - 1].full && f.odo > sortedFuel[i - 1].odo) cons = ((f.liters / (f.odo - sortedFuel[i - 1].odo)) * 100).toFixed(1) + " L/100";
-    return `<tr><td>${f.date}</td><td>${f.odo} km</td><td>${f.type}</td><td>${Number(f.liters).toFixed(2)} L</td>
-      <td>${f.liters > 0 ? (f.cost / f.liters).toFixed(2) + " zł" : "—"}</td><td><strong>${fmtMoney(f.cost)}</strong></td><td>${cons}</td>
-      <td><button class="btn-danger btn-sm" onclick="deleteItem('fuel','${f.id}')">Usuń</button></td></tr>`;
+    if (i > 0 && f.full && hasOdo && hasLiters) {
+      const prev = sortedFuel[i - 1];
+      const prevOdo = getFuelOdo(prev);
+      const prevHasOdo = prevOdo !== null && prevOdo !== undefined && prevOdo !== "";
+      if (prev.full && prevHasOdo && Number(odoVal) > Number(prevOdo)) {
+        cons = ((Number(f.liters) / (Number(odoVal) - Number(prevOdo))) * 100).toFixed(1) + " L/100";
+      }
+    }
+
+    return `<tr><td>${f.date}</td><td>${odoText}</td><td>${f.type}</td><td>${litersText}</td>
+      <td>${pricePerL}</td><td><strong>${fmtMoney(f.cost)}</strong></td><td>${cons}</td>
+      <td><div class="row-actions">
+        <button class="btn-sm" onclick="startEditFuel('${f.id}')">Edytuj</button>
+        <button class="btn-danger btn-sm" onclick="deleteItem('fuel','${f.id}')">Usuń</button>
+      </div></td></tr>`;
   }).reverse().join("") : `<tr><td colspan="8" style="color:var(--muted);">Brak tankowań.</td></tr>`;
 
   document.getElementById("expTable").innerHTML = car.expenses.length
     ? [...car.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map(e => `
       <tr><td>${e.date}</td><td><span class="badge b-info">${e.cat}</span></td><td>${e.title}</td>
-      <td><strong>${fmtMoney(e.cost)}</strong></td><td><button class="btn-danger btn-sm" onclick="deleteItem('expenses','${e.id}')">Usuń</button></td></tr>`).join("")
+      <td><strong>${fmtMoney(e.cost)}</strong></td>
+      <td><div class="row-actions">
+        <button class="btn-sm" onclick="startEditExpense('${e.id}')">Edytuj</button>
+        <button class="btn-danger btn-sm" onclick="deleteItem('expenses','${e.id}')">Usuń</button>
+      </div></td></tr>`).join("")
     : `<tr><td colspan="5" style="color:var(--muted);">Brak wydatków.</td></tr>`;
 
   document.getElementById("docTable").innerHTML = car.docs.length
-    ? [...car.docs].sort((a, b) => (a.until || "").localeCompare(b.until || "")).map(d => `
-      <tr><td><strong>${d.type}</strong></td><td>${d.provider || "—"}</td><td>${d.until}</td>
+    ? [...car.docs].sort((a, b) => (a.until || "").localeCompare(b.until || "")).map(d => {
+      const mileageText = (d.mileage !== null && d.mileage !== undefined && d.mileage !== "") ? `${d.mileage} km` : "—";
+      const fluidsBadge = d.fluids ? `<div style="margin-top:4px;"><span class="badge b-ok">Wymiana płynów</span></div>` : "";
+      return `
+      <tr><td><strong>${d.type}</strong>${fluidsBadge}</td><td>${d.provider || "—"}</td><td>${mileageText}</td><td>${d.until}</td>
       <td>${badgeForDays(daysUntil(d.until))}</td><td>${fmtMoney(d.cost)}</td>
-      <td><button class="btn-danger btn-sm" onclick="deleteItem('docs','${d.id}')">Usuń</button></td></tr>`).join("")
-    : `<tr><td colspan="6" style="color:var(--muted);">Brak przeglądów i polis.</td></tr>`;
+      <td><div class="row-actions">
+        <button class="btn-sm" onclick="startEditDoc('${d.id}')">Edytuj</button>
+        <button class="btn-danger btn-sm" onclick="deleteItem('docs','${d.id}')">Usuń</button>
+      </div></td></tr>`;
+    }).join("")
+    : `<tr><td colspan="7" style="color:var(--muted);">Brak przeglądów i polis.</td></tr>`;
 }
 
+// --- NAPRAWY (dodawanie + edycja) ---
 function readRepairForm() {
   const h = parseFloat(document.getElementById("repHours").value) || 0;
   const rate = parseFloat(document.getElementById("repRate").value) || 0;
   const parts = parseFloat(document.getElementById("repParts").value) || 0;
   const totalInput = parseFloat(document.getElementById("repTotal").value);
   return {
-    id: uid(), title: document.getElementById("repTitle").value.trim() || "Naprawa / przegląd",
+    id: editingRepairId || uid(),
+    title: document.getElementById("repTitle").value.trim() || "Naprawa / przegląd",
     shop: document.getElementById("repShop").value.trim(), odo: document.getElementById("repOdo").value,
     accepted: document.getElementById("repAccepted").value, started: document.getElementById("repStarted").value,
     finished: document.getElementById("repFinished").value, pickup: document.getElementById("repPickup").value,
@@ -564,27 +649,226 @@ function readRepairForm() {
   };
 }
 
-async function addRepair(e) { e.preventDefault(); const c = getCar(); c.repairs.push(readRepairForm()); if (await saveCarToDB(c)) { e.target.reset(); renderAll(); } }
-async function createAndSendToMechanic() { const c = getCar(); const r = readRepairForm(); c.repairs.push(r); if (await saveCarToDB(c)) { renderAll(); openShareModal(r.id); } }
+function startEditRepair(id) {
+  const car = getCar();
+  const item = car.repairs.find(r => r.id === id);
+  if (!item) return;
+  editingRepairId = id;
+  document.getElementById("repTitle").value = item.title || "";
+  document.getElementById("repShop").value = item.shop || "";
+  document.getElementById("repOdo").value = item.odo || "";
+  document.getElementById("repAccepted").value = item.accepted || "";
+  document.getElementById("repStarted").value = item.started || "";
+  document.getElementById("repFinished").value = item.finished || "";
+  document.getElementById("repPickup").value = item.pickup || "";
+  document.getElementById("repNextVisit").value = item.nextVisit || "";
+  document.getElementById("repHours").value = item.hours || "";
+  document.getElementById("repRate").value = item.rate || "";
+  document.getElementById("repParts").value = item.parts || "";
+  document.getElementById("repTotal").value = item.total ?? "";
+  document.getElementById("repNotes").value = item.notes || "";
+  document.getElementById("repairFormTitle").textContent = "Edytuj naprawę";
+  document.getElementById("repSubmitBtn").textContent = "Zapisz zmiany";
+  document.getElementById("repCancelBtn").classList.remove("hidden");
+  document.getElementById("tab-repairs").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEditRepair() {
+  editingRepairId = null;
+  document.querySelector("#tab-repairs form")?.reset();
+  document.getElementById("repairFormTitle").textContent = "Nowe zlecenie / wpis naprawy";
+  document.getElementById("repSubmitBtn").textContent = "Zapisz naprawę";
+  document.getElementById("repCancelBtn").classList.add("hidden");
+}
+
+async function addRepair(e) {
+  e.preventDefault();
+  const c = getCar();
+  const entry = readRepairForm();
+  if (editingRepairId) {
+    const idx = c.repairs.findIndex(x => x.id === editingRepairId);
+    if (idx !== -1) c.repairs[idx] = { ...entry, id: editingRepairId };
+  } else {
+    c.repairs.push(entry);
+  }
+  if (await saveCarToDB(c)) {
+    cancelEditRepair();
+    renderAll();
+  }
+}
+
+async function createAndSendToMechanic() {
+  const c = getCar();
+  const r = readRepairForm();
+  if (editingRepairId) {
+    const idx = c.repairs.findIndex(x => x.id === editingRepairId);
+    if (idx !== -1) c.repairs[idx] = { ...r, id: editingRepairId };
+  } else {
+    c.repairs.push(r);
+  }
+  if (await saveCarToDB(c)) {
+    cancelEditRepair();
+    renderAll();
+    openShareModal(r.id);
+  }
+}
+
+// --- TANKOWANIA (dodawanie + edycja + null zamiast 0) ---
+function startEditFuel(id) {
+  const car = getCar();
+  const item = car.fuel.find(f => f.id === id);
+  if (!item) return;
+  editingFuelId = id;
+  const odoVal = getFuelOdo(item);
+  document.getElementById("fuelDate").value = item.date || "";
+  document.getElementById("fuelOdometer").value = (odoVal !== null && odoVal !== undefined) ? odoVal : "";
+  document.getElementById("fuelLiters").value = (item.liters !== null && item.liters !== undefined) ? item.liters : "";
+  document.getElementById("fuelCost").value = item.cost ?? "";
+  document.getElementById("fuelType").value = item.type || "PB95";
+  document.getElementById("fuelFull").value = item.full ? "1" : "0";
+  document.getElementById("fuelFormTitle").textContent = "Edytuj tankowanie";
+  document.getElementById("fuelSubmitBtn").textContent = "Zapisz zmiany";
+  document.getElementById("fuelCancelBtn").classList.remove("hidden");
+  document.getElementById("tab-fuel").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEditFuel() {
+  editingFuelId = null;
+  document.querySelector("#tab-fuel form")?.reset();
+  document.getElementById("fuelDate").value = todayISO();
+  document.getElementById("fuelFormTitle").textContent = "Dodaj tankowanie";
+  document.getElementById("fuelSubmitBtn").textContent = "Dodaj tankowanie";
+  document.getElementById("fuelCancelBtn").classList.add("hidden");
+}
+
 async function addFuel(e) {
-  e.preventDefault(); const c = getCar();
-  c.fuel.push({ id: uid(), date: document.getElementById("fuelDate").value, odo: Number(document.getElementById("fuelOdo").value),
-    liters: Number(document.getElementById("fuelLiters").value), cost: Number(document.getElementById("fuelCost").value),
-    type: document.getElementById("fuelType").value, full: document.getElementById("fuelFull").value === "1" });
-  if (await saveCarToDB(c)) { e.target.reset(); document.getElementById("fuelDate").value = todayISO(); renderAll(); }
+  e.preventDefault();
+  const c = getCar();
+  const odometerRaw = document.getElementById("fuelOdometer").value.trim();
+  const litersRaw = document.getElementById("fuelLiters").value.trim();
+
+  const fuelEntry = {
+    id: editingFuelId || uid(),
+    date: document.getElementById("fuelDate").value,
+    odo: odometerRaw === "" ? null : parseInt(odometerRaw, 10),
+    liters: litersRaw === "" ? null : parseFloat(litersRaw),
+    cost: parseFloat(document.getElementById("fuelCost").value) || 0,
+    type: document.getElementById("fuelType").value,
+    full: document.getElementById("fuelFull").value === "1"
+  };
+
+  if (editingFuelId) {
+    const idx = c.fuel.findIndex(x => x.id === editingFuelId);
+    if (idx !== -1) c.fuel[idx] = { ...fuelEntry, id: editingFuelId };
+  } else {
+    c.fuel.push(fuelEntry);
+  }
+  if (await saveCarToDB(c)) {
+    cancelEditFuel();
+    renderAll();
+  }
 }
+
+// --- WYDATKI (dodawanie + edycja) ---
+function startEditExpense(id) {
+  const car = getCar();
+  const item = car.expenses.find(e => e.id === id);
+  if (!item) return;
+  editingExpenseId = id;
+  document.getElementById("expDate").value = item.date || "";
+  document.getElementById("expCat").value = item.cat || "Inne";
+  document.getElementById("expTitle").value = item.title || "";
+  document.getElementById("expCost").value = item.cost ?? "";
+  document.getElementById("expFormTitle").textContent = "Edytuj wydatek";
+  document.getElementById("expSubmitBtn").textContent = "Zapisz zmiany";
+  document.getElementById("expCancelBtn").classList.remove("hidden");
+  document.getElementById("tab-purchase").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEditExpense() {
+  editingExpenseId = null;
+  document.querySelector("#tab-purchase form")?.reset();
+  document.getElementById("expDate").value = todayISO();
+  document.getElementById("expFormTitle").textContent = "Dodaj wydatek (zakup / urzędowe / inne)";
+  document.getElementById("expSubmitBtn").textContent = "Dodaj wydatek";
+  document.getElementById("expCancelBtn").classList.add("hidden");
+}
+
 async function addExpense(e) {
-  e.preventDefault(); const c = getCar();
-  c.expenses.push({ id: uid(), cat: document.getElementById("expCat").value, title: document.getElementById("expTitle").value.trim(),
-    date: document.getElementById("expDate").value, cost: Number(document.getElementById("expCost").value) });
-  if (await saveCarToDB(c)) { e.target.reset(); document.getElementById("expDate").value = todayISO(); renderAll(); }
+  e.preventDefault();
+  const c = getCar();
+  const entry = {
+    id: editingExpenseId || uid(),
+    cat: document.getElementById("expCat").value,
+    title: document.getElementById("expTitle").value.trim(),
+    date: document.getElementById("expDate").value,
+    cost: Number(document.getElementById("expCost").value)
+  };
+  if (editingExpenseId) {
+    const idx = c.expenses.findIndex(x => x.id === editingExpenseId);
+    if (idx !== -1) c.expenses[idx] = { ...entry, id: editingExpenseId };
+  } else {
+    c.expenses.push(entry);
+  }
+  if (await saveCarToDB(c)) {
+    cancelEditExpense();
+    renderAll();
+  }
 }
+
+// --- PRZEGLĄDY / OC (dodawanie + edycja + przebieg + płyny) ---
+function startEditDoc(id) {
+  const car = getCar();
+  const item = car.docs.find(d => d.id === id);
+  if (!item) return;
+  editingDocId = id;
+  document.getElementById("docType").value = item.type || "Przegląd techniczny";
+  document.getElementById("docProvider").value = item.provider || "";
+  document.getElementById("docFrom").value = item.from || "";
+  document.getElementById("docUntil").value = item.until || "";
+  document.getElementById("docMileage").value = (item.mileage !== null && item.mileage !== undefined) ? item.mileage : "";
+  document.getElementById("docCost").value = item.cost ?? "";
+  document.getElementById("docFluids").checked = !!item.fluids;
+  document.getElementById("docFormTitle").textContent = "Edytuj przegląd / polisę";
+  document.getElementById("docSubmitBtn").textContent = "Zapisz zmiany";
+  document.getElementById("docCancelBtn").classList.remove("hidden");
+  document.getElementById("tab-insurance").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEditDoc() {
+  editingDocId = null;
+  document.querySelector("#tab-insurance form")?.reset();
+  document.getElementById("docFormTitle").textContent = "Dodaj przegląd techniczny lub ubezpieczenie";
+  document.getElementById("docSubmitBtn").textContent = "Zapisz termin";
+  document.getElementById("docCancelBtn").classList.add("hidden");
+}
+
 async function addDoc(e) {
-  e.preventDefault(); const c = getCar();
-  c.docs.push({ id: uid(), type: document.getElementById("docType").value, provider: document.getElementById("docProvider").value.trim(),
-    from: document.getElementById("docFrom").value, until: document.getElementById("docUntil").value, cost: Number(document.getElementById("docCost").value) });
-  if (await saveCarToDB(c)) { e.target.reset(); renderAll(); }
+  e.preventDefault();
+  const c = getCar();
+  const mileageRaw = document.getElementById("docMileage").value.trim();
+  const entry = {
+    id: editingDocId || uid(),
+    type: document.getElementById("docType").value,
+    provider: document.getElementById("docProvider").value.trim(),
+    from: document.getElementById("docFrom").value,
+    until: document.getElementById("docUntil").value,
+    mileage: mileageRaw === "" ? null : parseInt(mileageRaw, 10),
+    fluids: document.getElementById("docFluids").checked,
+    cost: Number(document.getElementById("docCost").value)
+  };
+  if (editingDocId) {
+    const idx = c.docs.findIndex(x => x.id === editingDocId);
+    if (idx !== -1) c.docs[idx] = { ...entry, id: editingDocId };
+  } else {
+    c.docs.push(entry);
+  }
+  if (await saveCarToDB(c)) {
+    cancelEditDoc();
+    renderAll();
+  }
 }
+
 async function deleteItem(col, id) {
   if (!confirm("Usunąć ten wpis?")) return;
   const c = getCar(); c[col] = c[col].filter(x => x.id !== id);
