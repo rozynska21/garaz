@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoDziennik — Chmura & Warsztat</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f1115; --surface: #171a21; --surface-2: #1f242e; --border: #2a3140;
+      --text: #e8ecf4; --muted: #93a0b8; --accent: #3b82f6; --accent-hover: #2563eb;
+      --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.45; padding: 16px; padding-bottom: 60px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-bottom: 18px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4); display: grid; place-items: center; font-size: 20px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 6px; }
+    .sync-dot.ok { background: var(--ok); }
+    .sync-dot.err { background: var(--danger); }
+
+    .car-switcher { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, textarea {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 11px; font-size: 13.5px; outline: none; font-family: inherit;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 9px; padding: 8px 13px;
+      font-size: 13px; font-weight: 600; color: var(--text); background: var(--surface-2); transition: 0.15s;
+    }
+    button:hover { filter: brightness(1.1); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ok { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.4); color: #86efac; }
+    .btn-danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .tab-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 9px 14px; border-radius: 10px; }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+    .kpi .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 4px; }
+    .kpi .val { font-size: 21px; font-weight: 700; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .card h2 { font-size: 16px; font-weight: 700; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .field.full { grid-column: 1 / -1; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid transparent; }
+    .b-ok { background: rgba(34,197,94,0.14); color: #86efac; border-color: rgba(34,197,94,0.3); }
+    .b-warn { background: rgba(245,158,11,0.14); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
+    .b-danger { background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+    .b-info { background: rgba(59,130,246,0.16); color: #93c5fd; border-color: rgba(59,130,246,0.3); }
+
+    .repair-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .repair-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .repair-meta {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px;
+      font-size: 12.5px; background: rgba(15,17,21,0.45); padding: 10px; border-radius: 9px; margin: 8px 0;
+    }
+    .repair-meta div span { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+
+    .empty-state {
+      text-align: center; padding: 48px 20px; background: var(--surface);
+      border: 1px dashed var(--border); border-radius: var(--radius);
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; max-width: 600px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 20px;
+    }
+    .hidden { display: none !important; }
+    .mechanic-banner {
+      background: linear-gradient(135deg, rgba(245,158,11,0.16), rgba(59,130,246,0.12));
+      border: 1px solid rgba(245,158,11,0.4); padding: 14px 16px; border-radius: 12px; margin-bottom: 16px;
+    }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<!-- EKRAN LOGOWANIA -->
+<div id="loginView" class="hidden" style="max-width:400px;margin:80px auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;">
+  <h2 style="margin-bottom:6px;">🔐 AutoDziennik</h2>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Zaloguj się, aby uzyskać dostęp do swojego garażu.</p>
+  <form onsubmit="handleLogin(event)" style="display:flex;flex-direction:column;gap:10px;">
+    <input id="loginEmail" type="email" required placeholder="Twój e-mail" />
+    <input id="loginPassword" type="password" required placeholder="Hasło" />
+    <button type="submit" class="btn-primary">Zaloguj się</button>
+    <p id="loginErr" style="color:var(--danger);font-size:12.5px;"></p>
+  </form>
+</div>
+
+<!-- GŁÓWNA APLIKACJA -->
+<div class="container hidden" id="appContainer">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🚗</div>
+      <div>
+        <h1>AutoDziennik & Warsztat</h1>
+        <p><span class="sync-dot" id="syncDot"></span><span id="syncStatus">Łączenie z bazą w chmurze...</span></p>
+      </div>
+    </div>
+    <div class="car-switcher" id="normalHeaderControls">
+      <select id="carSelect" class="hidden" onchange="switchCar(this.value)"></select>
+      <button class="btn-primary" onclick="openCarModal()">+ Dodaj auto</button>
+      <button onclick="loadAllFromDB()" title="Odśwież dane z chmury">Odśwież</button>
+      <button id="logoutBtn" onclick="handleLogout()">Wyloguj</button>
+    </div>
+  </header>
+
+  <!-- TRYB MECHANIKA -->
+  <div id="mechanicModeView" class="hidden">
+    <div class="mechanic-banner">
+      <strong>Karta zlecenia naprawy (Tryb Mechanika)</strong><br />
+      <span style="font-size:13px;color:var(--muted);">Uzupełnij daty, godziny lub kwotę łączną i kliknij „Zapisz w bazie” — właściciel od razu zobaczy aktualizację.</span>
+    </div>
+    <div class="card" id="mechanicFormCard"></div>
+  </div>
+
+  <!-- PUSTY GARAŻ -->
+  <div id="emptyStateView" class="empty-state hidden">
+    <h2 style="margin-bottom:8px;">Twój garaż w chmurze jest pusty</h2>
+    <p style="color:var(--muted);margin-bottom:16px;">Dodaj pierwszy samochód — zapisze się w Supabase i będzie widoczny na każdym Twoim urządzeniu.</p>
+    <button class="btn-primary" onclick="openCarModal()">+ Dodaj pierwszy samochód</button>
+  </div>
+
+  <!-- WIDOK WŁAŚCICIELA -->
+  <div id="ownerView" class="hidden">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="overview" onclick="setTab('overview')">Podsumowanie i terminy</button>
+      <button class="tab-btn" data-tab="repairs" onclick="setTab('repairs')">Naprawy i warsztat</button>
+      <button class="tab-btn" data-tab="fuel" onclick="setTab('fuel')">Paliwo i spalanie</button>
+      <button class="tab-btn" data-tab="purchase" onclick="setTab('purchase')">Zakup i urzędowe</button>
+      <button class="tab-btn" data-tab="insurance" onclick="setTab('insurance')">Przeglądy i OC/AC</button>
+    </div>
+
+    <div id="tab-overview" class="tab-pane">
+      <div class="card">
+        <div class="card-header">
+          <h2>Najbliższe terminy</h2>
+          <button class="btn-sm" onclick="editCurrentCar()">Edytuj dane auta</button>
+        </div>
+        <div id="alertsList"></div>
+      </div>
+      <div class="card">
+        <h2>Rozbicie wydatków</h2>
+        <div class="table-wrap">
+          <table><thead><tr><th>Kategoria</th><th>Wpisy</th><th>Suma</th><th>Udział</th></tr></thead><tbody id="summaryBreakdown"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-repairs" class="tab-pane hidden">
+      <div class="card">
+        <h2>Nowe zlecenie / wpis naprawy</h2>
+        <form onsubmit="addRepair(event)">
+          <div class="form-grid">
+            <div class="field"><label>Usterka / cel wizyty *</label><input id="repTitle" required placeholder="np. Wymiana oleju" /></div>
+            <div class="field"><label>Warsztat / mechanik</label><input id="repShop" /></div>
+            <div class="field"><label>Przebieg (km)</label><input id="repOdo" type="number" /></div>
+            <div class="field"><label>Przyjęcie na warsztat</label><input id="repAccepted" type="date" /></div>
+            <div class="field"><label>Start prac</label><input id="repStarted" type="date" /></div>
+            <div class="field"><label>Koniec prac</label><input id="repFinished" type="date" /></div>
+            <div class="field"><label>Data odbioru auta</label><input id="repPickup" type="date" /></div>
+            <div class="field"><label>Kolejna wizyta</label><input id="repNextVisit" type="date" /></div>
+            <div class="field"><label>Godziny (h)</label><input id="repHours" type="number" step="0.25" oninput="recalcRepairTotal()" /></div>
+            <div class="field"><label>Stawka (zł/h)</label><input id="repRate" type="number" step="0.01" oninput="recalcRepairTotal()" /></div>
+            <div class="field"><label>Części (zł)</label><input id="repParts" type="number" step="0.01" oninput="recalcRepairTotal()" /></div>
+            <div class="field"><label>Razem (zł)</label><input id="repTotal" type="number" step="0.01" /></div>
+            <div class="field full"><label>Co było naprawione / uwagi</label><textarea id="repNotes" rows="2"></textarea></div>
+          </div>
+          <div class="row-actions">
+            <button type="submit" class="btn-primary">Zapisz naprawę</button>
+            <button type="button" class="btn-ok" onclick="createAndSendToMechanic()">Zapisz i pokaż link dla mechanika</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Historia napraw</h2>
+        <div id="repairsList"></div>
+      </div>
+    </div>
+
+    <div id="tab-fuel" class="tab-pane hidden">
+      <div class="card">
+        <h2>Dodaj tankowanie</h2>
+        <form onsubmit="addFuel(event)">
+          <div class="form-grid">
+            <div class="field"><label>Data *</label><input id="fuelDate" type="date" required /></div>
+            <div class="field"><label>Przebieg (km) *</label><input id="fuelOdo" type="number" required /></div>
+            <div class="field"><label>Litry *</label><input id="fuelLiters" type="number" step="0.01" required /></div>
+            <div class="field"><label>Kwota razem (zł) *</label><input id="fuelCost" type="number" step="0.01" required /></div>
+            <div class="field"><label>Paliwo</label><select id="fuelType"><option value="PB95">PB95</option><option value="PB98">PB98</option><option value="LPG">LPG</option><option value="ON">ON</option></select></div>
+            <div class="field"><label>Do pełna?</label><select id="fuelFull"><option value="1">Tak</option><option value="0">Nie</option></select></div>
+          </div>
+          <button type="submit" class="btn-primary">Dodaj tankowanie</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Historia tankowań</h2>
+        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Przebieg</th><th>Paliwo</th><th>Litry</th><th>Cena/l</th><th>Koszt</th><th>Spalanie</th><th></th></tr></thead><tbody id="fuelTable"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="tab-purchase" class="tab-pane hidden">
+      <div class="card">
+        <h2>Dodaj wydatek (zakup / urzędowe / inne)</h2>
+        <form onsubmit="addExpense(event)">
+          <div class="form-grid">
+            <div class="field"><label>Kategoria</label><select id="expCat"><option value="Zakup">Zakup samochodu</option><option value="Urzędowe">Urzędowe</option><option value="Inne">Inne</option></select></div>
+            <div class="field"><label>Opis *</label><input id="expTitle" required /></div>
+            <div class="field"><label>Data *</label><input id="expDate" type="date" required /></div>
+            <div class="field"><label>Kwota (zł) *</label><input id="expCost" type="number" step="0.01" required /></div>
+          </div>
+          <button type="submit" class="btn-primary">Dodaj wydatek</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Lista wydatków</h2>
+        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Kategoria</th><th>Opis</th><th>Kwota</th><th></th></tr></thead><tbody id="expTable"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="tab-insurance" class="tab-pane hidden">
+      <div class="card">
+        <h2>Dodaj przegląd techniczny lub ubezpieczenie</h2>
+        <form onsubmit="addDoc(event)">
+          <div class="form-grid">
+            <div class="field"><label>Typ</label><select id="docType"><option value="Przegląd techniczny">Przegląd techniczny (SKP)</option><option value="Ubezpieczenie OC">Ubezpieczenie OC</option><option value="Ubezpieczenie AC/NNW">AC / NNW / Assistance</option></select></div>
+            <div class="field"><label>Firma / SKP</label><input id="docProvider" /></div>
+            <div class="field"><label>Data od</label><input id="docFrom" type="date" /></div>
+            <div class="field"><label>Ważne do *</label><input id="docUntil" type="date" required /></div>
+            <div class="field"><label>Koszt (zł) *</label><input id="docCost" type="number" step="0.01" required /></div>
+          </div>
+          <button type="submit" class="btn-primary">Zapisz termin</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Historia przeglądów i polis</h2>
+        <div class="table-wrap"><table><thead><tr><th>Typ</th><th>Firma / SKP</th><th>Ważne do</th><th>Status</th><th>Koszt</th><th></th></tr></thead><tbody id="docTable"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Auto -->
+<div class="modal-backdrop" id="carModal">
+  <div class="modal">
+    <h2 id="carModalTitle" style="margin-bottom:14px;">Dodaj samochód</h2>
+    <form onsubmit="saveCar(event)">
+      <input type="hidden" id="editCarId" />
+      <div class="form-grid">
+        <div class="field"><label>Nazwa / Marka i model *</label><input id="carName" required /></div>
+        <div class="field"><label>Rocznik</label><input id="carYear" type="number" /></div>
+        <div class="field"><label>Nr rejestracyjny</label><input id="carPlate" /></div>
+        <div class="field"><label>VIN</label><input id="carVin" /></div>
+      </div>
+      <div class="row-actions" style="margin-top:14px;">
+        <button type="submit" class="btn-primary">Zapisz</button>
+        <button type="button" onclick="closeModal('carModal')">Anuluj</button>
+        <button type="button" class="btn-danger hidden" id="deleteCarBtn" onclick="deleteCurrentCar()" style="margin-left:auto;">Usuń auto</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: Link dla mechanika -->
+<div class="modal-backdrop" id="shareModal">
+  <div class="modal">
+    <h2 style="margin-bottom:8px;">Wyślij link do mechanika</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Link do karty zlecenia:</p>
+    <textarea id="shareLinkBox" rows="3" readonly style="width:100%;margin-bottom:8px;"></textarea>
+    <div class="row-actions">
+      <button class="btn-primary btn-sm" onclick="copyText('shareLinkBox')">Kopiuj link</button>
+      <button class="btn-sm" onclick="closeModal('shareModal')">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  <<< TUTAJ WKLEJ SWOJE DANE Z SUPABASE (Project Settings -> API) >>>
+// =====================================================================
+const SUPABASE_URL = "https://bvhzcyzipemgyrwfbohr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_XiCo-0z8UGGmEaBjl03T6w_ObpkSD6C";
+// =====================================================================
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const fmtMoney = (n) => (Number(n) || 0).toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+let cars = [];
+let activeCarId = localStorage.getItem("active_car_id") || null;
+
+function setSyncStatus(state, text) {
+  const dot = document.getElementById("syncDot");
+  dot.className = "sync-dot" + (state === "ok" ? " ok" : state === "err" ? " err" : "");
+  document.getElementById("syncStatus").textContent = text;
+}
+function getCar() { return cars.find(c => c.id === activeCarId) || cars[0] || null; }
+
+async function handleLogin(e) {
+  e.preventDefault();
+  document.getElementById("loginErr").textContent = "";
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    document.getElementById("loginErr").textContent = "Błędny e-mail lub hasło.";
+    return;
+  }
+  initApp();
+}
+
+async function handleLogout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+async function initApp() {
+  if (SUPABASE_URL.includes("TUTAJ_WKLEJ")) {
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("appContainer").classList.remove("hidden");
+    setSyncStatus("err", "Wklej SUPABASE_URL i SUPABASE_ANON_KEY na początku skryptu");
+    return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  const loginView = document.getElementById("loginView");
+  const appContainer = document.getElementById("appContainer");
+
+  if (!session) {
+    loginView.classList.remove("hidden");
+    appContainer.classList.add("hidden");
+    return;
+  }
+  loginView.classList.add("hidden");
+  appContainer.classList.remove("hidden");
+  loadAllFromDB();
+}
+
+async function loadAllFromDB() {
+  setSyncStatus("warn", "Pobieranie danych...");
+  const { data, error } = await sb.from("cars").select("*").order("created_at", { ascending: true });
+  if (error) {
+    setSyncStatus("err", "Błąd bazy: " + error.message);
+    return;
+  }
+  cars = (data || []).map(row => ({
+    id: row.id, name: row.name, year: row.year, plate: row.plate, vin: row.vin,
+    expenses: row.data?.expenses || [], docs: row.data?.docs || [],
+    fuel: row.data?.fuel || [], repairs: row.data?.repairs || []
+  }));
+  setSyncStatus("ok", "Zsynchronizowano z chmurą Supabase");
+  const params = new URLSearchParams(location.search);
+  if (params.get("car") && params.get("repair")) {
+    renderMechanicView(params.get("car"), params.get("repair"));
+  } else {
+    renderAll();
+  }
+}
+
+async function saveCarToDB(car) {
+  setSyncStatus("warn", "Zapisywanie...");
+  const { error } = await sb.from("cars").upsert({
+    id: car.id, name: car.name, year: car.year || "", plate: car.plate || "", vin: car.vin || "",
+    data: { expenses: car.expenses, docs: car.docs, fuel: car.fuel, repairs: car.repairs }
+  });
+  if (error) { setSyncStatus("err", "Błąd zapisu: " + error.message); alert("Nie udało się zapisać: " + error.message); return false; }
+  setSyncStatus("ok", "Zapisano w chmurze (" + new Date().toLocaleTimeString("pl-PL").slice(0,5) + ")");
+  return true;
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const now = new Date(); now.setHours(0,0,0,0);
+  const t = new Date(dateStr); t.setHours(0,0,0,0);
+  return Math.round((t - now) / 86400000);
+}
+function badgeForDays(d) {
+  if (d === null) return `<span class="badge b-info">Brak daty</span>`;
+  if (d < 0) return `<span class="badge b-danger">Po terminie (${Math.abs(d)} dni)</span>`;
+  if (d <= 14) return `<span class="badge b-danger">Za ${d} dni</span>`;
+  if (d <= 45) return `<span class="badge b-warn">Za ${d} dni</span>`;
+  return `<span class="badge b-ok">Za ${d} dni</span>`;
+}
+
+function setTab(tab) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+  document.getElementById("tab-" + tab).classList.remove("hidden");
+}
+function switchCar(id) { activeCarId = id; localStorage.setItem("active_car_id", id); renderAll(); }
+function recalcRepairTotal() {
+  const h = parseFloat(document.getElementById("repHours").value) || 0;
+  const r = parseFloat(document.getElementById("repRate").value) || 0;
+  const p = parseFloat(document.getElementById("repParts").value) || 0;
+  if (h > 0 || r > 0 || p > 0) document.getElementById("repTotal").value = (h * r + p).toFixed(2);
+}
+
+function computeAvgConsumption(car) {
+  const sorted = [...car.fuel].sort((a, b) => a.odo - b.odo);
+  let dist = 0, liters = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].full && sorted[i - 1].full && sorted[i].odo > sorted[i - 1].odo) {
+      dist += (sorted[i].odo - sorted[i - 1].odo); liters += Number(sorted[i].liters) || 0;
+    }
+  }
+  return dist > 0 ? (liters / dist) * 100 : null;
+}
+
+function renderAll() {
+  document.getElementById("mechanicModeView").classList.add("hidden");
+  document.getElementById("normalHeaderControls").classList.remove("hidden");
+  const sel = document.getElementById("carSelect");
+  const emptyView = document.getElementById("emptyStateView");
+  const ownerView = document.getElementById("ownerView");
+
+  if (!cars.length) {
+    sel.classList.add("hidden"); ownerView.classList.add("hidden"); emptyView.classList.remove("hidden"); return;
+  }
+  emptyView.classList.add("hidden"); sel.classList.remove("hidden"); ownerView.classList.remove("hidden");
+  if (!activeCarId || !cars.some(c => c.id === activeCarId)) activeCarId = cars[0].id;
+  sel.innerHTML = cars.map(c => `<option value="${c.id}" ${c.id === activeCarId ? "selected" : ""}>${c.name}${c.year ? ` (${c.year})` : ""}</option>`).join("");
+  const car = getCar();
+
+  const sumExp = (cat) => car.expenses.filter(e => e.cat === cat).reduce((s, e) => s + (Number(e.cost) || 0), 0);
+  const purchaseSum = sumExp("Zakup"), adminSum = sumExp("Urzędowe"), otherSum = sumExp("Inne");
+  const docsSum = car.docs.reduce((s, d) => s + (Number(d.cost) || 0), 0);
+  const fuelSum = car.fuel.reduce((s, f) => s + (Number(f.cost) || 0), 0);
+  const repairsSum = car.repairs.reduce((s, r) => s + (Number(r.total) || 0), 0);
+  const totalAll = purchaseSum + adminSum + otherSum + docsSum + fuelSum + repairsSum;
+  const avgCons = computeAvgConsumption(car);
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi"><div class="lbl">Koszt całkowity</div><div class="val">${fmtMoney(totalAll)}</div><div class="sub">${car.plate || "Brak nr rej."}</div></div>
+    <div class="kpi"><div class="lbl">Naprawy / warsztat</div><div class="val">${fmtMoney(repairsSum)}</div><div class="sub">${car.repairs.length} wpisów</div></div>
+    <div class="kpi"><div class="lbl">Paliwo</div><div class="val">${fmtMoney(fuelSum)}</div><div class="sub">${avgCons ? avgCons.toFixed(1) + " L/100 km" : "Brak pełnych par"}</div></div>
+    <div class="kpi"><div class="lbl">Przeglądy i OC/AC</div><div class="val">${fmtMoney(docsSum)}</div><div class="sub">${car.docs.length} wpisów</div></div>
+    <div class="kpi"><div class="lbl">Zakup + urzędowe</div><div class="val">${fmtMoney(purchaseSum + adminSum)}</div><div class="sub">Inne: ${fmtMoney(otherSum)}</div></div>
+  `;
+
+  const alerts = [];
+  car.docs.forEach(d => alerts.push({ label: d.type + (d.provider ? ` (${d.provider})` : ""), date: d.until, days: daysUntil(d.until) }));
+  car.repairs.forEach(r => {
+    if (r.nextVisit) alerts.push({ label: `Kolejna wizyta: ${r.title}`, date: r.nextVisit, days: daysUntil(r.nextVisit) });
+    if (r.pickup && daysUntil(r.pickup) >= 0) alerts.push({ label: `Odbiór auta: ${r.title}`, date: r.pickup, days: daysUntil(r.pickup) });
+  });
+  alerts.sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
+  document.getElementById("alertsList").innerHTML = alerts.length
+    ? alerts.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;">
+        <div><strong>${a.label}</strong><div style="font-size:12px;color:var(--muted);">Termin: ${a.date}</div></div>${badgeForDays(a.days)}</div>`).join("")
+    : `<p style="color:var(--muted);font-size:13px;">Brak zapisanych terminów.</p>`;
+
+  const rows = [
+    ["Zakup samochodu", car.expenses.filter(e => e.cat === "Zakup").length, purchaseSum],
+    ["Wydatki urzędowe", car.expenses.filter(e => e.cat === "Urzędowe").length, adminSum],
+    ["Naprawy i warsztat", car.repairs.length, repairsSum],
+    ["Paliwo", car.fuel.length, fuelSum],
+    ["Przeglądy i ubezpieczenia", car.docs.length, docsSum],
+    ["Inne wydatki", car.expenses.filter(e => e.cat === "Inne").length, otherSum],
+  ];
+  document.getElementById("summaryBreakdown").innerHTML = rows.map(([name, cnt, sum]) => {
+    const pct = totalAll > 0 ? ((sum / totalAll) * 100).toFixed(1) : "0.0";
+    return `<tr><td>${name}</td><td>${cnt}</td><td><strong>${fmtMoney(sum)}</strong></td><td>${pct}%</td></tr>`;
+  }).join("");
+
+  const sortedRep = [...car.repairs].sort((a, b) => (b.accepted || "").localeCompare(a.accepted || ""));
+  document.getElementById("repairsList").innerHTML = sortedRep.length ? sortedRep.map(r => {
+    const laborCalc = (Number(r.hours) || 0) * (Number(r.rate) || 0);
+    return `<div class="repair-card">
+      <div class="repair-top">
+        <div><strong style="font-size:15px;">${r.title}</strong>
+          <div style="font-size:12px;color:var(--muted);">${r.shop || "Warsztat niepodany"}${r.odo ? ` · ${r.odo} km` : ""}</div></div>
+        <div style="text-align:right;"><div style="font-size:17px;font-weight:700;">${fmtMoney(r.total)}</div>
+          <div class="row-actions" style="justify-content:flex-end;margin-top:4px;">
+            <button class="btn-ok btn-sm" onclick="openShareModal('${r.id}')">Link dla mechanika</button>
+            <button class="btn-danger btn-sm" onclick="deleteItem('repairs','${r.id}')">Usuń</button>
+          </div></div>
+      </div>
+      <div class="repair-meta">
+        <div><span>Przyjęcie</span>${r.accepted || "—"}</div>
+        <div><span>Start prac</span>${r.started || "—"}</div>
+        <div><span>Koniec prac</span>${r.finished || "—"}</div>
+        <div><span>Odbiór auta</span>${r.pickup || "—"}</div>
+        <div><span>Kolejna wizyta</span>${r.nextVisit || "—"}</div>
+        <div><span>Robocizna</span>${r.hours ? r.hours + " h" : "—"}${r.rate ? ` × ${r.rate} zł/h (${fmtMoney(laborCalc)})` : ""}</div>
+        <div><span>Części</span>${r.parts ? fmtMoney(r.parts) : "—"}</div>
+      </div>
+      ${r.notes ? `<div style="font-size:13px;color:#d6deee;margin-top:6px;"><strong>Opis prac:</strong> ${r.notes}</div>` : ""}
+    </div>`;
+  }).join("") : `<p style="color:var(--muted);font-size:13px;">Brak zapisanych napraw.</p>`;
+
+  const sortedFuel = [...car.fuel].sort((a, b) => a.odo - b.odo);
+  document.getElementById("fuelTable").innerHTML = sortedFuel.length ? sortedFuel.map((f, i) => {
+    let cons = "—";
+    if (i > 0 && f.full && sortedFuel[i - 1].full && f.odo > sortedFuel[i - 1].odo) cons = ((f.liters / (f.odo - sortedFuel[i - 1].odo)) * 100).toFixed(1) + " L/100";
+    return `<tr><td>${f.date}</td><td>${f.odo} km</td><td>${f.type}</td><td>${Number(f.liters).toFixed(2)} L</td>
+      <td>${f.liters > 0 ? (f.cost / f.liters).toFixed(2) + " zł" : "—"}</td><td><strong>${fmtMoney(f.cost)}</strong></td><td>${cons}</td>
+      <td><button class="btn-danger btn-sm" onclick="deleteItem('fuel','${f.id}')">Usuń</button></td></tr>`;
+  }).reverse().join("") : `<tr><td colspan="8" style="color:var(--muted);">Brak tankowań.</td></tr>`;
+
+  document.getElementById("expTable").innerHTML = car.expenses.length
+    ? [...car.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map(e => `
+      <tr><td>${e.date}</td><td><span class="badge b-info">${e.cat}</span></td><td>${e.title}</td>
+      <td><strong>${fmtMoney(e.cost)}</strong></td><td><button class="btn-danger btn-sm" onclick="deleteItem('expenses','${e.id}')">Usuń</button></td></tr>`).join("")
+    : `<tr><td colspan="5" style="color:var(--muted);">Brak wydatków.</td></tr>`;
+
+  document.getElementById("docTable").innerHTML = car.docs.length
+    ? [...car.docs].sort((a, b) => (a.until || "").localeCompare(b.until || "")).map(d => `
+      <tr><td><strong>${d.type}</strong></td><td>${d.provider || "—"}</td><td>${d.until}</td>
+      <td>${badgeForDays(daysUntil(d.until))}</td><td>${fmtMoney(d.cost)}</td>
+      <td><button class="btn-danger btn-sm" onclick="deleteItem('docs','${d.id}')">Usuń</button></td></tr>`).join("")
+    : `<tr><td colspan="6" style="color:var(--muted);">Brak przeglądów i polis.</td></tr>`;
+}
+
+function readRepairForm() {
+  const h = parseFloat(document.getElementById("repHours").value) || 0;
+  const rate = parseFloat(document.getElementById("repRate").value) || 0;
+  const parts = parseFloat(document.getElementById("repParts").value) || 0;
+  const totalInput = parseFloat(document.getElementById("repTotal").value);
+  return {
+    id: uid(), title: document.getElementById("repTitle").value.trim() || "Naprawa / przegląd",
+    shop: document.getElementById("repShop").value.trim(), odo: document.getElementById("repOdo").value,
+    accepted: document.getElementById("repAccepted").value, started: document.getElementById("repStarted").value,
+    finished: document.getElementById("repFinished").value, pickup: document.getElementById("repPickup").value,
+    nextVisit: document.getElementById("repNextVisit").value, hours: h || "", rate: rate || "", parts: parts || "",
+    total: !isNaN(totalInput) ? totalInput : (h * rate + parts), notes: document.getElementById("repNotes").value.trim()
+  };
+}
+
+async function addRepair(e) { e.preventDefault(); const c = getCar(); c.repairs.push(readRepairForm()); if (await saveCarToDB(c)) { e.target.reset(); renderAll(); } }
+async function createAndSendToMechanic() { const c = getCar(); const r = readRepairForm(); c.repairs.push(r); if (await saveCarToDB(c)) { renderAll(); openShareModal(r.id); } }
+async function addFuel(e) {
+  e.preventDefault(); const c = getCar();
+  c.fuel.push({ id: uid(), date: document.getElementById("fuelDate").value, odo: Number(document.getElementById("fuelOdo").value),
+    liters: Number(document.getElementById("fuelLiters").value), cost: Number(document.getElementById("fuelCost").value),
+    type: document.getElementById("fuelType").value, full: document.getElementById("fuelFull").value === "1" });
+  if (await saveCarToDB(c)) { e.target.reset(); document.getElementById("fuelDate").value = todayISO(); renderAll(); }
+}
+async function addExpense(e) {
+  e.preventDefault(); const c = getCar();
+  c.expenses.push({ id: uid(), cat: document.getElementById("expCat").value, title: document.getElementById("expTitle").value.trim(),
+    date: document.getElementById("expDate").value, cost: Number(document.getElementById("expCost").value) });
+  if (await saveCarToDB(c)) { e.target.reset(); document.getElementById("expDate").value = todayISO(); renderAll(); }
+}
+async function addDoc(e) {
+  e.preventDefault(); const c = getCar();
+  c.docs.push({ id: uid(), type: document.getElementById("docType").value, provider: document.getElementById("docProvider").value.trim(),
+    from: document.getElementById("docFrom").value, until: document.getElementById("docUntil").value, cost: Number(document.getElementById("docCost").value) });
+  if (await saveCarToDB(c)) { e.target.reset(); renderAll(); }
+}
+async function deleteItem(col, id) {
+  if (!confirm("Usunąć ten wpis?")) return;
+  const c = getCar(); c[col] = c[col].filter(x => x.id !== id);
+  if (await saveCarToDB(c)) renderAll();
+}
+
+function openCarModal() {
+  document.getElementById("carModalTitle").textContent = "Dodaj samochód";
+  document.getElementById("editCarId").value = "";
+  ["carName","carYear","carPlate","carVin"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("deleteCarBtn").classList.add("hidden");
+  document.getElementById("carModal").classList.add("open");
+}
+function editCurrentCar() {
+  const c = getCar();
+  document.getElementById("carModalTitle").textContent = "Edytuj samochód";
+  document.getElementById("editCarId").value = c.id;
+  document.getElementById("carName").value = c.name || ""; document.getElementById("carYear").value = c.year || "";
+  document.getElementById("carPlate").value = c.plate || ""; document.getElementById("carVin").value = c.vin || "";
+  document.getElementById("deleteCarBtn").classList.remove("hidden");
+  document.getElementById("carModal").classList.add("open");
+}
+async function saveCar(e) {
+  e.preventDefault();
+  const id = document.getElementById("editCarId").value;
+  let car;
+  if (id) {
+    car = cars.find(x => x.id === id);
+    car.name = document.getElementById("carName").value.trim(); car.year = document.getElementById("carYear").value;
+    car.plate = document.getElementById("carPlate").value.trim(); car.vin = document.getElementById("carVin").value.trim();
+  } else {
+    car = { id: "car-" + uid(), name: document.getElementById("carName").value.trim(), year: document.getElementById("carYear").value,
+      plate: document.getElementById("carPlate").value.trim(), vin: document.getElementById("carVin").value.trim(), expenses: [], docs: [], fuel: [], repairs: [] };
+    cars.push(car); activeCarId = car.id; localStorage.setItem("active_car_id", activeCarId);
+  }
+  if (await saveCarToDB(car)) { closeModal("carModal"); renderAll(); }
+}
+async function deleteCurrentCar() {
+  if (!confirm("Usunąć to auto wraz ze wszystkimi wpisami z chmury?")) return;
+  const { error } = await sb.from("cars").delete().eq("id", activeCarId);
+  if (error) { alert(error.message); return; }
+  cars = cars.filter(c => c.id !== activeCarId); activeCarId = cars[0]?.id || null;
+  closeModal("carModal"); renderAll();
+}
+
+function openShareModal(repairId) {
+  const base = location.href.split("?")[0].split("#")[0];
+  document.getElementById("shareLinkBox").value = `${base}?car=${activeCarId}&repair=${repairId}`;
+  document.getElementById("shareModal").classList.add("open");
+}
+function copyText(id) { const el = document.getElementById(id); el.select(); navigator.clipboard?.writeText(el.value); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+/* Tryb Mechanika */
+function renderMechanicView(carId, repairId) {
+  const car = cars.find(c => c.id === carId);
+  const r = car?.repairs.find(x => x.id === repairId);
+  document.getElementById("ownerView").classList.add("hidden");
+  document.getElementById("emptyStateView").classList.add("hidden");
+  document.getElementById("normalHeaderControls").classList.add("hidden");
+  document.getElementById("mechanicModeView").classList.remove("hidden");
+  if (!car || !r) {
+    document.getElementById("mechanicFormCard").innerHTML = `<p>Nie znaleziono takiego zlecenia w bazie.</p>`;
+    return;
+  }
+  document.getElementById("mechanicFormCard").innerHTML = `
+    <h2 style="margin-bottom:4px;">${car.name}${car.plate ? ` (${car.plate})` : ""}</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Zlecenie: <strong>${r.title}</strong></p>
+    <div class="form-grid">
+      <div class="field"><label>Przyjęcie na warsztat</label><input id="mAccepted" type="date" value="${r.accepted || todayISO()}" /></div>
+      <div class="field"><label>Rozpoczęcie prac</label><input id="mStarted" type="date" value="${r.started || ""}" /></div>
+      <div class="field"><label>Zakończenie prac</label><input id="mFinished" type="date" value="${r.finished || ""}" /></div>
+      <div class="field"><label>Data odbioru</label><input id="mPickup" type="date" value="${r.pickup || ""}" /></div>
+      <div class="field"><label>Kolejna wizyta</label><input id="mNextVisit" type="date" value="${r.nextVisit || ""}" /></div>
+      <div class="field"><label>Godziny pracy (h)</label><input id="mHours" type="number" step="0.25" value="${r.hours || ""}" oninput="recalcMech()" /></div>
+      <div class="field"><label>Stawka (zł/h)</label><input id="mRate" type="number" step="0.01" value="${r.rate || ""}" oninput="recalcMech()" /></div>
+      <div class="field"><label>Koszt części (zł)</label><input id="mParts" type="number" step="0.01" value="${r.parts || ""}" oninput="recalcMech()" /></div>
+      <div class="field"><label>Razem (zł)</label><input id="mTotal" type="number" step="0.01" value="${r.total || ""}" /></div>
+      <div class="field full"><label>Co było naprawione / uwagi</label><textarea id="mNotes" rows="3">${r.notes || ""}</textarea></div>
+    </div>
+    <div class="row-actions" style="margin-top:12px;">
+      <button class="btn-primary" onclick="saveMechanicUpdate('${car.id}', '${r.id}')">Zapisz w bazie</button>
+    </div>
+    <p id="mechSavedMsg" class="hidden" style="color:var(--ok);font-weight:700;margin-top:12px;">Zapisano! Właściciel widzi już zaktualizowane dane.</p>`;
+}
+function recalcMech() {
+  const h = parseFloat(document.getElementById("mHours").value) || 0;
+  const r = parseFloat(document.getElementById("mRate").value) || 0;
+  const p = parseFloat(document.getElementById("mParts").value) || 0;
+  if (h > 0 || r > 0 || p > 0) document.getElementById("mTotal").value = (h * r + p).toFixed(2);
+}
+async function saveMechanicUpdate(carId, repairId) {
+  const car = cars.find(c => c.id === carId);
+  const idx = car.repairs.findIndex(x => x.id === repairId);
+  car.repairs[idx] = {
+    ...car.repairs[idx],
+    accepted: document.getElementById("mAccepted").value, started: document.getElementById("mStarted").value,
+    finished: document.getElementById("mFinished").value, pickup: document.getElementById("mPickup").value,
+    nextVisit: document.getElementById("mNextVisit").value, hours: parseFloat(document.getElementById("mHours").value) || "",
+    rate: parseFloat(document.getElementById("mRate").value) || "", parts: parseFloat(document.getElementById("mParts").value) || "",
+    total: parseFloat(document.getElementById("mTotal").value) || 0, notes: document.getElementById("mNotes").value.trim()
+  };
+  if (await saveCarToDB(car)) document.getElementById("mechSavedMsg").classList.remove("hidden");
+}
+
+document.getElementById("fuelDate").value = todayISO();
+document.getElementById("expDate").value = todayISO();
+initApp();
+</script>
+</body>
+</html>
